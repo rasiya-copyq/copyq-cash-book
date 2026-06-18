@@ -1,0 +1,1498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CopyQ CashBook</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 0;
+      background: radial-gradient(circle at top, #1f2937 0, #020617 55%, #000 100%);
+      color: #e5e7eb;
+      font-family: 'Poppins', system-ui, sans-serif;
+    }
+    .glass-panel {
+      background: radial-gradient(circle at top left, rgba(250,204,21,0.06), rgba(17,24,39,0.98));
+      border: 1px solid rgba(250,204,21,0.25);
+      box-shadow: 0 18px 45px rgba(15,23,42,0.9), 0 0 40px rgba(250,204,21,0.15);
+    }
+    .glass-expense {
+      background: radial-gradient(circle at top left, rgba(239,68,68,0.06), rgba(17,24,39,0.98));
+      border: 1px solid rgba(239,68,68,0.25);
+      box-shadow: 0 18px 45px rgba(15,23,42,0.9);
+    }
+    .pill {
+      background: rgba(15,23,42,0.9);
+      border: 1px solid rgba(148,163,184,0.35);
+    }
+    .scrollbar-thin::-webkit-scrollbar { height: 6px; width: 6px; }
+    .scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
+    .scrollbar-thin::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.6); border-radius: 999px; }
+    .trend-bar { transition: height 0.25s ease, background 0.25s ease, transform 0.25s ease; }
+    .trend-bar:hover { transform: translateY(-4px); }
+    .tab-btn { transition: all 0.2s; }
+    .tab-btn.active {
+      background: linear-gradient(135deg, rgba(250,204,21,0.2), rgba(251,191,36,0.1));
+      border-color: rgba(250,204,21,0.6);
+      color: #fef08a;
+    }
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.8);
+      backdrop-filter: blur(4px); z-index: 100;
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-box {
+      background: #0f172a; border: 1px solid rgba(250,204,21,0.3);
+      border-radius: 24px; padding: 24px; width: 100%; max-width: 480px;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.9);
+    }
+    .target-ring {
+      stroke-dasharray: 220;
+      stroke-dashoffset: 220;
+      transition: stroke-dashoffset 0.8s ease;
+    }
+    @media (max-width: 640px) { .sticky-bottom-bar { position: sticky; bottom: 0; } }
+  </style>
+</head>
+<body class="min-h-screen text-slate-100">
+<div class="min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="px-4 sm:px-6 pt-4 pb-3 border-b border-yellow-500/40 bg-black/60 backdrop-blur-md sticky top-0 z-20">
+    <div class="max-w-4xl mx-auto flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-yellow-400 via-amber-300 to-yellow-500 flex items-center justify-center shadow-[0_0_22px_rgba(250,204,21,0.5)]">
+          <span class="text-black text-xl font-extrabold">Q</span>
+        </div>
+        <div>
+          <p class="text-xs uppercase tracking-[0.25em] text-yellow-400/80 font-semibold">CopyQ Xerox</p>
+          <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-yellow-50">CopyQ CashBook</h1>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="settingsBtn" class="w-9 h-9 rounded-xl bg-slate-800/60 border border-slate-600 flex items-center justify-center text-slate-300">
+          <i data-lucide="settings" class="w-4 h-4"></i>
+        </button>
+        <div class="hidden sm:flex flex-col items-end text-xs text-slate-400 leading-4">
+          <span>Kanathur, Chennai</span>
+          <span>📞 +91 78455 44001</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Tab navigation -->
+  <nav class="px-4 sm:px-6 pt-3 pb-0 bg-black/40 border-b border-slate-800/60 sticky top-[69px] z-10">
+    <div class="max-w-4xl mx-auto flex gap-1 overflow-x-auto scrollbar-thin pb-2">
+      <button class="tab-btn active flex-shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-transparent text-xs font-semibold text-slate-300" data-tab="daily">
+        <i data-lucide="calendar-days" class="w-3.5 h-3.5"></i> Daily
+      </button>
+      <button class="tab-btn flex-shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-transparent text-xs font-semibold text-slate-300" data-tab="expenses">
+        <i data-lucide="receipt" class="w-3.5 h-3.5"></i> Expenses
+      </button>
+      <button class="tab-btn flex-shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-transparent text-xs font-semibold text-slate-300" data-tab="monthly">
+        <i data-lucide="calendar-range" class="w-3.5 h-3.5"></i> Monthly
+      </button>
+      <button class="tab-btn flex-shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-transparent text-xs font-semibold text-slate-300" data-tab="reports">
+        <i data-lucide="file-output" class="w-3.5 h-3.5"></i> Reports
+      </button>
+    </div>
+  </nav>
+
+  <main class="flex-1 px-4 sm:px-6 pb-8">
+    <div class="max-w-4xl mx-auto space-y-5 pt-4">
+
+      <!-- ===================== DAILY TAB ===================== -->
+      <div id="tab-daily" class="tab-content space-y-5">
+
+        <!-- Date + stats -->
+        <section class="glass-panel rounded-3xl px-4 py-4 sm:px-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <div class="w-9 h-9 rounded-2xl bg-yellow-400/20 border border-yellow-400/50 flex items-center justify-center">
+                <i data-lucide="calendar-days" class="w-5 h-5 text-yellow-300"></i>
+              </div>
+              <div>
+                <p class="text-[11px] uppercase tracking-[0.18em] text-yellow-200/80 font-semibold">Selected day</p>
+                <div class="flex items-center gap-2">
+                  <input id="dateInput" type="date"
+                    class="bg-transparent border border-yellow-500/40 rounded-xl px-2.5 py-1.5 text-xs sm:text-sm text-yellow-50 focus:outline-none focus:ring-1 focus:ring-yellow-400/80" />
+                  <button id="todayBtn" class="text-[10px] sm:text-xs px-2 py-1 rounded-full bg-yellow-500/15 text-yellow-200 border border-yellow-500/40">Today</button>
+                </div>
+              </div>
+            </div>
+            <div class="flex flex-wrap gap-2 text-[11px]">
+              <div class="pill px-2.5 py-1 rounded-full flex items-center gap-1.5">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                <span id="pillTotal">₹0 • income</span>
+              </div>
+              <div class="pill px-2.5 py-1 rounded-full flex items-center gap-1.5">
+                <span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>
+                <span id="pillExpense">₹0 • expense</span>
+              </div>
+              <div class="pill px-2.5 py-1 rounded-full flex items-center gap-1.5">
+                <i data-lucide="layers" class="w-3.5 h-3.5 text-slate-300"></i>
+                <span id="pillEntries">0 entries</span>
+              </div>
+              <div class="pill px-2.5 py-1 rounded-full flex items-center gap-1.5">
+                <i data-lucide="sparkles" class="w-3.5 h-3.5 text-yellow-300"></i>
+                <span id="pillTopService">No top service</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Daily target progress -->
+          <div id="targetBar" class="mt-3 hidden">
+            <div class="flex items-center justify-between text-[11px] mb-1">
+              <span class="text-slate-300">Daily target: <span id="targetLabel" class="text-yellow-300 font-semibold"></span></span>
+              <span id="targetPct" class="text-emerald-300 font-semibold"></span>
+            </div>
+            <div class="w-full bg-slate-800 rounded-full h-2">
+              <div id="targetProgress" class="h-2 rounded-full bg-gradient-to-r from-yellow-400 to-amber-300 transition-all duration-500" style="width:0%"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Net profit card -->
+        <section class="grid grid-cols-3 gap-3">
+          <div class="glass-panel rounded-2xl px-3 py-3 text-center">
+            <p class="text-[10px] text-slate-400 uppercase tracking-wider">Income</p>
+            <p id="netIncome" class="text-lg font-extrabold text-emerald-300">₹0</p>
+          </div>
+          <div class="glass-panel rounded-2xl px-3 py-3 text-center">
+            <p class="text-[10px] text-slate-400 uppercase tracking-wider">Expenses</p>
+            <p id="netExpense" class="text-lg font-extrabold text-rose-300">₹0</p>
+          </div>
+          <div class="glass-panel rounded-2xl px-3 py-3 text-center">
+            <p class="text-[10px] text-slate-400 uppercase tracking-wider">Net Profit</p>
+            <p id="netProfit" class="text-lg font-extrabold text-yellow-300">₹0</p>
+          </div>
+        </section>
+
+        <!-- Entry form -->
+        <section class="glass-panel rounded-3xl px-4 py-4 sm:px-5 space-y-4 sticky-bottom-bar">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <div class="w-8 h-8 rounded-2xl bg-emerald-400/15 border border-emerald-400/60 flex items-center justify-center">
+                <i data-lucide="plus-circle" class="w-4.5 h-4.5 text-emerald-300"></i>
+              </div>
+              <div>
+                <h3 class="text-sm sm:text-base font-semibold text-yellow-50">Add income entry</h3>
+                <p class="text-[11px] text-slate-300">Choose service, enter amount, tap Add.</p>
+              </div>
+            </div>
+            <button id="repeatLastBtn" class="hidden sm:inline-flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-full bg-slate-900/80 border border-slate-600/60 text-slate-200">
+              <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Repeat last
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="space-y-2">
+              <label class="text-[11px] uppercase tracking-[0.16em] text-slate-300 font-semibold">Service</label>
+              <select id="serviceSelect"
+                class="w-full bg-slate-950/60 border border-slate-600 rounded-2xl px-3 py-2.5 text-xs sm:text-sm focus:outline-none focus:ring-1 focus:ring-yellow-400 text-slate-100">
+                <option value="Colour Print">Colour Print</option>
+                <option value="Black & White Print">Black & White Print</option>
+                <option value="Lamination">Lamination</option>
+                <option value="Soft Binding">Soft Binding</option>
+                <option value="Spiral Binding">Spiral Binding</option>
+                <option value="Photo Copy">Photo Copy</option>
+                <option value="Passport Size Photo">Passport Size Photo</option>
+                <option value="Online Services">Online Services</option>
+                <option value="Scanning">Scanning</option>
+              </select>
+              <input id="customServiceInput" type="text" placeholder="Or type custom service (optional)"
+                class="w-full bg-slate-950/60 border border-slate-700 rounded-2xl px-3 py-2 text-xs sm:text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-1 focus:ring-yellow-400" />
+            </div>
+            <div class="space-y-2">
+              <label class="text-[11px] uppercase tracking-[0.16em] text-slate-300 font-semibold">Amount & note</label>
+              <div class="flex gap-2">
+                <div class="relative flex-1">
+                  <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 select-none">₹</span>
+                  <input id="amountInput" type="number" min="0" step="1" placeholder="Amount"
+                    class="w-full bg-slate-950/60 border border-slate-600 rounded-2xl pl-6 pr-3 py-2.5 text-xs sm:text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-1 focus:ring-yellow-400" />
+                </div>
+                <button id="addEntryBtn"
+                  class="px-3 sm:px-4 py-2 rounded-2xl bg-gradient-to-r from-yellow-400 to-amber-300 text-black text-xs sm:text-sm font-semibold shadow-[0_0_18px_rgba(250,204,21,0.65)] flex items-center gap-1.5">
+                  <i data-lucide="plus" class="w-3.5 h-3.5"></i> Add
+                </button>
+              </div>
+              <textarea id="noteInput" rows="2" placeholder="Optional note (name, bill no, pages, etc.)"
+                class="w-full bg-slate-950/60 border border-slate-700 rounded-2xl px-3 py-2 text-xs sm:text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-1 focus:ring-yellow-400 resize-none"></textarea>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-2 items-center justify-between">
+            <p id="formError" class="text-[11px] text-rose-300 hidden">Please enter a service and a positive amount.</p>
+            <button id="repeatLastBtnMobile" class="sm:hidden inline-flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-full bg-slate-900/80 border border-slate-600/60 text-slate-200">
+              <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Repeat last
+            </button>
+          </div>
+        </section>
+
+        <!-- Summary + analytics -->
+        <section class="glass-panel rounded-3xl px-4 py-4 sm:px-5 space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <div class="w-8 h-8 rounded-2xl bg-sky-500/15 border border-sky-400/70 flex items-center justify-center">
+                <i data-lucide="bar-chart-3" class="w-4.5 h-4.5 text-sky-300"></i>
+              </div>
+              <div>
+                <h3 class="text-sm sm:text-base font-semibold text-yellow-50">Day summary</h3>
+                <p class="text-[11px] text-slate-300">Breakdown by service for the selected date.</p>
+              </div>
+            </div>
+            <button id="clearDayBtn" class="text-[11px] px-2.5 py-1 rounded-full bg-transparent border border-rose-500/60 text-rose-200 hover:bg-rose-500/10">Clear this day</button>
+          </div>
+
+          <div id="emptyState" class="text-center py-4 text-xs text-slate-300 space-y-2">
+            <p>No entries for this day yet.</p>
+            <p class="text-[11px] text-slate-400">Add your first entry above to see totals and analytics.</p>
+          </div>
+
+          <div id="summaryContent" class="hidden space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <!-- Service-wise -->
+              <div class="bg-slate-950/40 border border-slate-700/80 rounded-2xl p-3 space-y-2">
+                <div class="flex items-center justify-between text-xs mb-1">
+                  <span class="text-slate-300 font-semibold">Service-wise totals</span>
+                  <span id="serviceCountBadge" class="px-2 py-0.5 rounded-full bg-slate-900 text-[10px] text-slate-300 border border-slate-600">0 services</span>
+                </div>
+                <div id="serviceTotals" class="space-y-1.5 max-h-32 overflow-y-auto scrollbar-thin text-xs"></div>
+              </div>
+              <!-- 7-day trend -->
+              <div class="bg-slate-950/40 border border-slate-700/80 rounded-2xl p-3 space-y-2">
+                <div class="flex items-center justify-between text-xs mb-1">
+                  <span class="text-slate-300 font-semibold">Last 7 days</span>
+                  <span id="trendRangeLabel" class="text-[10px] text-slate-400"></span>
+                </div>
+                <div id="trendBarsContainer" class="flex items-end gap-1.5 h-24 w-full"></div>
+                <p id="trendSummary" class="text-[11px] text-slate-300 mt-1.5"></p>
+              </div>
+            </div>
+
+            <!-- Monthly stats -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+              <div class="bg-slate-950/40 border border-slate-700/80 rounded-xl p-2.5">
+                <p class="text-slate-400">Month income</p>
+                <p id="monthTotal" class="mt-0.5 text-yellow-300 font-semibold text-sm">₹0</p>
+              </div>
+              <div class="bg-slate-950/40 border border-slate-700/80 rounded-xl p-2.5">
+                <p class="text-slate-400">Avg / day</p>
+                <p id="monthAverage" class="mt-0.5 text-sky-300 font-semibold text-sm">₹0</p>
+              </div>
+              <div class="bg-slate-950/40 border border-slate-700/80 rounded-xl p-2.5">
+                <p class="text-slate-400">Best day</p>
+                <p id="monthBestDay" class="mt-0.5 text-emerald-300 font-semibold text-[11px] leading-tight">-</p>
+              </div>
+              <div class="bg-slate-950/40 border border-slate-700/80 rounded-xl p-2.5">
+                <p class="text-slate-400">Net profit (month)</p>
+                <p id="monthNetProfit" class="mt-0.5 text-fuchsia-300 font-semibold text-sm">₹0</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Entries list -->
+        <section class="glass-panel rounded-3xl px-4 py-4 sm:px-5 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <div class="w-8 h-8 rounded-2xl bg-amber-400/15 border border-amber-300/70 flex items-center justify-center">
+                <i data-lucide="list-end" class="w-4.5 h-4.5 text-amber-200"></i>
+              </div>
+              <h3 class="text-sm sm:text-base font-semibold text-yellow-50">Entries for this day</h3>
+            </div>
+            <input id="searchServiceInput" type="text" placeholder="Filter by service"
+              class="bg-slate-950/60 border border-slate-700 rounded-full px-3 py-1.5 text-[11px] text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-1 focus:ring-yellow-400" />
+          </div>
+          <div id="entriesContainer" class="space-y-2 max-h-72 overflow-y-auto scrollbar-thin text-xs"></div>
+        </section>
+      </div>
+
+      <!-- ===================== EXPENSES TAB ===================== -->
+      <div id="tab-expenses" class="tab-content hidden space-y-5">
+        <section class="glass-expense rounded-3xl px-4 py-4 sm:px-5 space-y-4">
+          <div class="flex items-center gap-2">
+            <div class="w-8 h-8 rounded-2xl bg-rose-400/15 border border-rose-400/60 flex items-center justify-center">
+              <i data-lucide="receipt" class="w-4.5 h-4.5 text-rose-300"></i>
+            </div>
+            <div>
+              <h3 class="text-sm font-semibold text-yellow-50">Add expense</h3>
+              <p class="text-[11px] text-slate-300">Track shop costs — paper, ink, rent, salary, etc.</p>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="space-y-2">
+              <select id="expenseCategorySelect"
+                class="w-full bg-slate-950/60 border border-slate-600 rounded-2xl px-3 py-2.5 text-xs sm:text-sm focus:outline-none focus:ring-1 focus:ring-rose-400 text-slate-100">
+                <option value="Paper / Stock">Paper / Stock</option>
+                <option value="Ink / Toner">Ink / Toner</option>
+                <option value="Electricity">Electricity</option>
+                <option value="Rent">Rent</option>
+                <option value="Salary">Salary</option>
+                <option value="Maintenance">Maintenance</option>
+                <option value="Internet / Phone">Internet / Phone</option>
+                <option value="Transport">Transport</option>
+                <option value="Other">Other</option>
+              </select>
+              <input id="expenseCustomCategory" type="text" placeholder="Or type custom category"
+                class="w-full bg-slate-950/60 border border-slate-700 rounded-2xl px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-1 focus:ring-rose-400" />
+            </div>
+            <div class="space-y-2">
+              <div class="flex gap-2">
+                <div class="relative flex-1">
+                  <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400">₹</span>
+                  <input id="expenseAmountInput" type="number" min="0" step="1" placeholder="Amount"
+                    class="w-full bg-slate-950/60 border border-slate-600 rounded-2xl pl-6 pr-3 py-2.5 text-xs sm:text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-1 focus:ring-rose-400" />
+                </div>
+                <button id="addExpenseBtn"
+                  class="px-3 sm:px-4 py-2 rounded-2xl bg-gradient-to-r from-rose-500 to-red-400 text-white text-xs font-semibold flex items-center gap-1.5">
+                  <i data-lucide="plus" class="w-3.5 h-3.5"></i> Add
+                </button>
+              </div>
+              <input id="expenseNoteInput" type="text" placeholder="Note (vendor, bill no, etc.)"
+                class="w-full bg-slate-950/60 border border-slate-700 rounded-2xl px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-1 focus:ring-rose-400" />
+            </div>
+          </div>
+        </section>
+
+        <!-- Expense stats -->
+        <section class="glass-panel rounded-3xl px-4 py-4 sm:px-5 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-semibold text-yellow-50">Expenses for <span id="expenseDateLabel" class="text-rose-300"></span></h3>
+            <button id="clearDayExpenseBtn" class="text-[11px] px-2.5 py-1 rounded-full border border-rose-500/60 text-rose-200 hover:bg-rose-500/10">Clear day</button>
+          </div>
+          <div class="grid grid-cols-2 gap-3 text-[11px]">
+            <div class="bg-slate-950/40 border border-slate-700/80 rounded-xl p-2.5">
+              <p class="text-slate-400">Today's expense</p>
+              <p id="dayExpenseTotal" class="text-rose-300 font-semibold text-base">₹0</p>
+            </div>
+            <div class="bg-slate-950/40 border border-slate-700/80 rounded-xl p-2.5">
+              <p class="text-slate-400">Month expense</p>
+              <p id="monthExpenseTotal" class="text-rose-300 font-semibold text-base">₹0</p>
+            </div>
+          </div>
+          <div id="expenseEntriesContainer" class="space-y-2 max-h-64 overflow-y-auto scrollbar-thin text-xs"></div>
+        </section>
+      </div>
+
+      <!-- ===================== MONTHLY TAB ===================== -->
+      <div id="tab-monthly" class="tab-content hidden space-y-5">
+        <section class="glass-panel rounded-3xl px-4 py-4 sm:px-5 space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <div class="w-8 h-8 rounded-2xl bg-indigo-400/15 border border-indigo-300/70 flex items-center justify-center">
+                <i data-lucide="calendar-range" class="w-4.5 h-4.5 text-indigo-200"></i>
+              </div>
+              <div>
+                <h3 class="text-sm font-semibold text-yellow-50">Monthly overview</h3>
+                <p class="text-[11px] text-slate-300">Full month income, expenses and profit.</p>
+              </div>
+            </div>
+            <input id="monthPicker" type="month"
+              class="bg-transparent border border-yellow-500/40 rounded-xl px-2.5 py-1.5 text-xs text-yellow-50 focus:outline-none focus:ring-1 focus:ring-yellow-400" />
+          </div>
+
+          <!-- Monthly summary cards -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-[11px]">
+            <div class="bg-slate-950/40 border border-slate-700/80 rounded-xl p-3">
+              <p class="text-slate-400">Total Income</p>
+              <p id="mIncome" class="text-emerald-300 font-bold text-base mt-0.5">₹0</p>
+            </div>
+            <div class="bg-slate-950/40 border border-slate-700/80 rounded-xl p-3">
+              <p class="text-slate-400">Total Expenses</p>
+              <p id="mExpenses" class="text-rose-300 font-bold text-base mt-0.5">₹0</p>
+            </div>
+            <div class="bg-slate-950/40 border border-slate-700/80 rounded-xl p-3">
+              <p class="text-slate-400">Net Profit</p>
+              <p id="mProfit" class="text-yellow-300 font-bold text-base mt-0.5">₹0</p>
+            </div>
+            <div class="bg-slate-950/40 border border-slate-700/80 rounded-xl p-3">
+              <p class="text-slate-400">Active days</p>
+              <p id="mDays" class="text-sky-300 font-bold text-base mt-0.5">0</p>
+            </div>
+          </div>
+
+          <!-- Day-by-day table -->
+          <div class="bg-slate-950/40 border border-slate-700/80 rounded-2xl overflow-hidden">
+            <div class="px-3 py-2 border-b border-slate-700/60 flex items-center justify-between">
+              <span class="text-xs font-semibold text-slate-300">Day-by-day breakdown</span>
+              <button id="exportMonthPdfBtn"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-red-500 text-white text-[11px] font-semibold">
+                <i data-lucide="file-text" class="w-3 h-3"></i> Export Monthly PDF
+              </button>
+            </div>
+            <div class="overflow-x-auto scrollbar-thin">
+              <table class="w-full text-[11px]">
+                <thead>
+                  <tr class="bg-slate-900/60 text-slate-300">
+                    <th class="px-3 py-2 text-left">Date</th>
+                    <th class="px-3 py-2 text-right">Income</th>
+                    <th class="px-3 py-2 text-right">Expense</th>
+                    <th class="px-3 py-2 text-right">Profit</th>
+                    <th class="px-3 py-2 text-left">Top service</th>
+                  </tr>
+                </thead>
+                <tbody id="monthTableBody" class="divide-y divide-slate-800/60"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Monthly service breakdown -->
+          <div class="bg-slate-950/40 border border-slate-700/80 rounded-2xl p-3">
+            <p class="text-xs font-semibold text-slate-300 mb-2">Service-wise (whole month)</p>
+            <div id="monthServiceBreakdown" class="space-y-1.5 text-[11px]"></div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ===================== REPORTS TAB ===================== -->
+      <div id="tab-reports" class="tab-content hidden space-y-5">
+        <section class="glass-panel rounded-3xl px-4 py-4 sm:px-5 space-y-4">
+          <div class="flex items-center gap-2">
+            <div class="w-8 h-8 rounded-2xl bg-indigo-400/15 border border-indigo-300/70 flex items-center justify-center">
+              <i data-lucide="file-output" class="w-4.5 h-4.5 text-indigo-200"></i>
+            </div>
+            <div>
+              <h3 class="text-sm font-semibold text-yellow-50">Reports & backup</h3>
+              <p class="text-[11px] text-slate-300">Export, print, or backup your records.</p>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <p class="text-xs text-slate-400 font-semibold uppercase tracking-wider">Daily reports</p>
+            <div class="flex flex-wrap gap-2">
+              <button id="exportPdfBtn" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-red-500 text-white text-xs font-semibold">
+                <i data-lucide="file-text" class="w-3.5 h-3.5"></i> Export Daily PDF
+              </button>
+              <button id="downloadTextBtn" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-slate-900/80 border border-slate-600 text-xs text-slate-100">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i> Text report
+              </button>
+              <button id="printSummaryBtn" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-slate-900/80 border border-slate-600 text-xs text-slate-100">
+                <i data-lucide="printer" class="w-3.5 h-3.5"></i> Print view
+              </button>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <p class="text-xs text-slate-400 font-semibold uppercase tracking-wider">Monthly reports</p>
+            <div class="flex flex-wrap gap-2 items-center">
+              <input id="reportMonthPicker" type="month"
+                class="bg-slate-950/60 border border-slate-600 rounded-xl px-2.5 py-1.5 text-xs text-slate-100 focus:outline-none focus:ring-1 focus:ring-yellow-400" />
+              <button id="exportMonthPdfBtn2" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-red-500 text-white text-xs font-semibold">
+                <i data-lucide="file-text" class="w-3.5 h-3.5"></i> Export Monthly PDF
+              </button>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <p class="text-xs text-slate-400 font-semibold uppercase tracking-wider">Data backup</p>
+            <div class="flex flex-wrap gap-2">
+              <button id="backupDataBtn" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-emerald-900/60 border border-emerald-500/50 text-emerald-200 text-xs font-semibold">
+                <i data-lucide="database" class="w-3.5 h-3.5"></i> Backup all data (JSON)
+              </button>
+              <label class="inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-sky-900/60 border border-sky-500/50 text-sky-200 text-xs font-semibold cursor-pointer">
+                <i data-lucide="upload" class="w-3.5 h-3.5"></i> Restore backup
+                <input id="restoreFileInput" type="file" accept=".json" class="hidden" />
+              </label>
+            </div>
+          </div>
+
+          <p class="text-[11px] text-slate-400">Data is stored only in this browser. Export backups regularly to avoid data loss.</p>
+        </section>
+
+        <!-- Statistics -->
+        <section class="glass-panel rounded-3xl px-4 py-4 sm:px-5 space-y-3">
+          <h3 class="text-sm font-semibold text-yellow-50">All-time statistics</h3>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-[11px]">
+            <div class="bg-slate-950/40 border border-slate-700/80 rounded-xl p-2.5">
+              <p class="text-slate-400">Total income (all time)</p>
+              <p id="allTimeIncome" class="text-emerald-300 font-bold text-sm mt-0.5">₹0</p>
+            </div>
+            <div class="bg-slate-950/40 border border-slate-700/80 rounded-xl p-2.5">
+              <p class="text-slate-400">Total expenses (all time)</p>
+              <p id="allTimeExpenses" class="text-rose-300 font-bold text-sm mt-0.5">₹0</p>
+            </div>
+            <div class="bg-slate-950/40 border border-slate-700/80 rounded-xl p-2.5">
+              <p class="text-slate-400">All-time net profit</p>
+              <p id="allTimeProfit" class="text-yellow-300 font-bold text-sm mt-0.5">₹0</p>
+            </div>
+            <div class="bg-slate-950/40 border border-slate-700/80 rounded-xl p-2.5">
+              <p class="text-slate-400">Total entries</p>
+              <p id="allTimeEntries" class="text-sky-300 font-bold text-sm mt-0.5">0</p>
+            </div>
+            <div class="bg-slate-950/40 border border-slate-700/80 rounded-xl p-2.5">
+              <p class="text-slate-400">Best day ever</p>
+              <p id="allTimeBestDay" class="text-fuchsia-300 font-bold text-[11px] leading-snug mt-0.5">-</p>
+            </div>
+            <div class="bg-slate-950/40 border border-slate-700/80 rounded-xl p-2.5">
+              <p class="text-slate-400">Top service (all time)</p>
+              <p id="allTimeTopService" class="text-amber-300 font-bold text-[11px] leading-snug mt-0.5">-</p>
+            </div>
+          </div>
+        </section>
+      </div>
+
+    </div>
+  </main>
+
+  <footer class="text-[11px] text-slate-500 text-center pb-4">
+    © 2026 CopyQ CashBook — Fast Prints. Smart Records.
+  </footer>
+</div>
+
+<!-- Settings Modal -->
+<div id="settingsModal" class="modal-overlay hidden">
+  <div class="modal-box space-y-4">
+    <div class="flex items-center justify-between">
+      <h3 class="text-base font-bold text-yellow-50">Settings</h3>
+      <button id="closeSettingsBtn" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+    </div>
+    <div class="space-y-3">
+      <div>
+        <label class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Shop name</label>
+        <input id="settingShopName" type="text" placeholder="CopyQ Xerox"
+          class="mt-1 w-full bg-slate-900/80 border border-slate-600 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:ring-1 focus:ring-yellow-400" />
+      </div>
+      <div>
+        <label class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Address</label>
+        <input id="settingAddress" type="text" placeholder="Kanathur, Chennai - 603112"
+          class="mt-1 w-full bg-slate-900/80 border border-slate-600 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:ring-1 focus:ring-yellow-400" />
+      </div>
+      <div>
+        <label class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Phone</label>
+        <input id="settingPhone" type="text" placeholder="+91 78455 44001"
+          class="mt-1 w-full bg-slate-900/80 border border-slate-600 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:ring-1 focus:ring-yellow-400" />
+      </div>
+      <div>
+        <label class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Daily income target (₹)</label>
+        <input id="settingTarget" type="number" min="0" placeholder="e.g. 2000"
+          class="mt-1 w-full bg-slate-900/80 border border-slate-600 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:ring-1 focus:ring-yellow-400" />
+      </div>
+    </div>
+    <button id="saveSettingsBtn"
+      class="w-full py-2.5 rounded-2xl bg-gradient-to-r from-yellow-400 to-amber-300 text-black text-sm font-semibold">
+      Save settings
+    </button>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = 'copyq_cashbook_v2';
+
+function safeParse(j) { try { return JSON.parse(j); } catch { return null; } }
+
+function loadState() {
+  const raw = localStorage.getItem(STORAGE_KEY);
+  const p = raw ? safeParse(raw) : null;
+  if (!p) return { entries: [], expenses: [], settings: {} };
+  if (!p.expenses) p.expenses = [];
+  if (!p.settings) p.settings = {};
+  return p;
+}
+
+function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+
+function fc(v) {
+  const n = Number(v) || 0;
+  return '₹' + n.toLocaleString('en-IN', { maximumFractionDigits: 0 });
+}
+
+function todayISO() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+
+function currentMonth() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+}
+
+function fDate(iso) {
+  const [y,m,d] = iso.split('-');
+  return `${d}/${m}/${y}`;
+}
+
+function fDateShort(iso) {
+  const [,m,d] = iso.split('-');
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  return `${d} ${months[parseInt(m)-1]}`;
+}
+
+let state = loadState();
+let selectedDate = todayISO();
+
+// Elements
+const dateInput = document.getElementById('dateInput');
+const todayBtn = document.getElementById('todayBtn');
+const pillTotal = document.getElementById('pillTotal');
+const pillExpense = document.getElementById('pillExpense');
+const pillEntries = document.getElementById('pillEntries');
+const pillTopService = document.getElementById('pillTopService');
+const netIncome = document.getElementById('netIncome');
+const netExpense = document.getElementById('netExpense');
+const netProfit = document.getElementById('netProfit');
+
+function getEntries(date) { return state.entries.filter(e => e.date === date); }
+function getExpenses(date) { return state.expenses.filter(e => e.date === date); }
+
+// ===================== TABS =====================
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(c => c.classList.add('hidden'));
+    btn.classList.add('active');
+    const tab = btn.getAttribute('data-tab');
+    document.getElementById('tab-' + tab).classList.remove('hidden');
+    if (tab === 'monthly') renderMonthly();
+    if (tab === 'reports') renderAllTimeStats();
+    if (tab === 'expenses') renderExpenses();
+  });
+});
+
+// ===================== DAILY RENDER =====================
+function recalcAndRender() {
+  const dayEntries = getEntries(selectedDate).sort((a,b) => b.createdAt - a.createdAt);
+  const dayExpenses = getExpenses(selectedDate);
+  const filterText = (document.getElementById('searchServiceInput').value || '').trim().toLowerCase();
+  const filteredEntries = filterText ? dayEntries.filter(e => e.service.toLowerCase().includes(filterText)) : dayEntries;
+
+  const total = dayEntries.reduce((s,e) => s + e.amount, 0);
+  const expTotal = dayExpenses.reduce((s,e) => s + e.amount, 0);
+  const profit = total - expTotal;
+
+  const byService = {};
+  for (const e of dayEntries) {
+    byService[e.service] = (byService[e.service] || 0) + e.amount;
+  }
+
+  let topService = null, topAmount = 0;
+  for (const [svc, amt] of Object.entries(byService)) {
+    if (amt > topAmount) { topAmount = amt; topService = svc; }
+  }
+
+  pillTotal.textContent = `${fc(total)} • income`;
+  pillExpense.textContent = `${fc(expTotal)} • expense`;
+  pillEntries.textContent = `${dayEntries.length} entr${dayEntries.length===1?'y':'ies'}`;
+  pillTopService.textContent = topService || 'No top service';
+
+  netIncome.textContent = fc(total);
+  netExpense.textContent = fc(expTotal);
+  netProfit.textContent = fc(profit);
+  netProfit.className = `text-lg font-extrabold ${profit >= 0 ? 'text-yellow-300' : 'text-rose-300'}`;
+
+  // Target bar
+  const target = parseInt(state.settings.dailyTarget) || 0;
+  const targetBar = document.getElementById('targetBar');
+  if (target > 0) {
+    targetBar.classList.remove('hidden');
+    document.getElementById('targetLabel').textContent = fc(target);
+    const pct = Math.min(100, Math.round((total / target) * 100));
+    document.getElementById('targetPct').textContent = `${pct}%`;
+    document.getElementById('targetProgress').style.width = pct + '%';
+    document.getElementById('targetProgress').className = `h-2 rounded-full transition-all duration-500 ${pct >= 100 ? 'bg-emerald-400' : 'bg-gradient-to-r from-yellow-400 to-amber-300'}`;
+  } else {
+    targetBar.classList.add('hidden');
+  }
+
+  // Empty state
+  const emptyState = document.getElementById('emptyState');
+  const summaryContent = document.getElementById('summaryContent');
+  if (dayEntries.length === 0) {
+    emptyState.classList.remove('hidden');
+    summaryContent.classList.add('hidden');
+  } else {
+    emptyState.classList.add('hidden');
+    summaryContent.classList.remove('hidden');
+  }
+
+  // Service totals
+  const serviceTotals = document.getElementById('serviceTotals');
+  serviceTotals.innerHTML = '';
+  const servicesSorted = Object.entries(byService).sort((a,b) => b[1]-a[1]);
+  document.getElementById('serviceCountBadge').textContent = `${servicesSorted.length} service${servicesSorted.length===1?'':'s'}`;
+  const maxSvc = servicesSorted[0]?.[1] || 1;
+  for (const [svc, amt] of servicesSorted) {
+    const row = document.createElement('div');
+    row.className = 'space-y-0.5';
+    const barW = Math.max(6, Math.round((amt / maxSvc) * 100));
+    row.innerHTML = `
+      <div class="flex items-center justify-between">
+        <span class="text-slate-100 text-[11px] font-medium truncate max-w-[120px]">${svc}</span>
+        <span class="text-xs text-yellow-200 font-semibold">${fc(amt)}</span>
+      </div>
+      <div class="w-full bg-slate-800/60 rounded-full h-1">
+        <div class="h-1 rounded-full bg-yellow-400/70" style="width:${barW}%"></div>
+      </div>`;
+    serviceTotals.appendChild(row);
+  }
+
+  // Entries list
+  const entriesContainer = document.getElementById('entriesContainer');
+  entriesContainer.innerHTML = '';
+  if (filteredEntries.length === 0 && dayEntries.length > 0) {
+    const p = document.createElement('p');
+    p.className = 'text-[11px] text-slate-400 py-1';
+    p.textContent = 'No entries match this filter.';
+    entriesContainer.appendChild(p);
+  } else {
+    for (const e of filteredEntries) {
+      const item = document.createElement('div');
+      item.className = 'bg-slate-950/60 border border-slate-700 rounded-2xl px-3 py-2.5 flex items-start justify-between gap-2';
+      const timeStr = new Date(e.createdAt).toLocaleTimeString('en-IN', { hour:'2-digit', minute:'2-digit' });
+      item.innerHTML = `
+        <div class="flex-1">
+          <div class="flex items-center gap-1.5 mb-0.5">
+            <span class="text-[11px] font-semibold text-slate-100">${e.service}</span>
+            <span class="text-[10px] text-slate-400">• ${timeStr}</span>
+          </div>
+          <p class="text-xs text-yellow-200 font-semibold mb-0.5">${fc(e.amount)}</p>
+          ${e.note ? `<p class="text-[11px] text-slate-300 line-clamp-2">${e.note}</p>` : '<p class="text-[11px] text-slate-500 italic">No note</p>'}
+        </div>
+        <div class="flex flex-col items-end gap-1 text-[11px]">
+          <button data-id="${e.id}" data-action="edit" class="px-2 py-0.5 rounded-full bg-slate-800 border border-slate-600 text-slate-100">Edit</button>
+          <button data-id="${e.id}" data-action="delete" class="px-2 py-0.5 rounded-full bg-rose-500/10 border border-rose-500/60 text-rose-200">Delete</button>
+        </div>`;
+      entriesContainer.appendChild(item);
+    }
+  }
+
+  entriesContainer.querySelectorAll('button[data-action]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-id');
+      if (btn.getAttribute('data-action') === 'delete') handleDeleteEntry(id);
+      else handleEditEntry(id);
+    });
+  });
+
+  renderTrendAndMonth();
+  renderExpenses();
+}
+
+function renderTrendAndMonth() {
+  const base = new Date(selectedDate);
+  const days = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(base); d.setDate(base.getDate() - i);
+    const iso = d.toISOString().slice(0, 10);
+    const sum = state.entries.filter(e => e.date === iso).reduce((s,e) => s + e.amount, 0);
+    days.push({ date: iso, total: sum });
+  }
+  const max = Math.max(...days.map(d => d.total), 1);
+
+  const trendBarsContainer = document.getElementById('trendBarsContainer');
+  trendBarsContainer.innerHTML = '';
+  for (const d of days) {
+    const height = Math.max(6, (d.total / max) * 88);
+    const isSelected = d.date === selectedDate;
+    const col = document.createElement('div');
+    col.className = 'flex-1 flex flex-col items-center gap-1';
+    col.innerHTML = `
+      <div class="trend-bar w-full rounded-full" style="height:${height}%;background:${d.total ? (isSelected ? 'linear-gradient(to top, #facc15, #fbbf24)' : 'linear-gradient(to top, rgba(250,204,21,0.7), rgba(251,191,36,0.35))') : 'rgba(51,65,85,0.9)'}"></div>
+      <span class="text-[9px] ${isSelected ? 'text-yellow-300 font-bold' : 'text-slate-400'}">${new Date(d.date).getDate()}</span>`;
+    trendBarsContainer.appendChild(col);
+  }
+
+  const total7 = days.reduce((s,d) => s + d.total, 0);
+  document.getElementById('trendSummary').textContent = total7
+    ? `Last 7 days: ${fc(total7)} total, avg ${fc(Math.round(total7/7))}/day`
+    : 'No income in last 7 days.';
+  document.getElementById('trendRangeLabel').textContent = `${fDate(days[0].date)} → ${fDate(days[6].date)}`;
+
+  // Monthly stats
+  const [year, month] = selectedDate.split('-');
+  const prefix = `${year}-${month}`;
+  const mEntries = state.entries.filter(e => e.date.startsWith(prefix));
+  const mExpenses = state.expenses.filter(e => e.date.startsWith(prefix));
+  const mInc = mEntries.reduce((s,e) => s + e.amount, 0);
+  const mExp = mExpenses.reduce((s,e) => s + e.amount, 0);
+
+  document.getElementById('monthTotal').textContent = fc(mInc);
+  const daysWithData = new Set(mEntries.map(e => e.date));
+  document.getElementById('monthAverage').textContent = fc(daysWithData.size ? Math.round(mInc / daysWithData.size) : 0);
+  document.getElementById('monthNetProfit').textContent = fc(mInc - mExp);
+
+  const byDay = {};
+  for (const e of mEntries) byDay[e.date] = (byDay[e.date]||0) + e.amount;
+  let bestDate = null, bestAmount = 0;
+  for (const [d, s] of Object.entries(byDay)) { if (s > bestAmount) { bestAmount = s; bestDate = d; } }
+  document.getElementById('monthBestDay').textContent = bestDate ? `${fDate(bestDate)} • ${fc(bestAmount)}` : '-';
+}
+
+// ===================== EXPENSES =====================
+function renderExpenses() {
+  const dayExpenses = getExpenses(selectedDate).sort((a,b) => b.createdAt - a.createdAt);
+  const [year, month] = selectedDate.split('-');
+  const prefix = `${year}-${month}`;
+  const mExpenses = state.expenses.filter(e => e.date.startsWith(prefix));
+
+  document.getElementById('expenseDateLabel').textContent = fDate(selectedDate);
+  document.getElementById('dayExpenseTotal').textContent = fc(dayExpenses.reduce((s,e) => s+e.amount, 0));
+  document.getElementById('monthExpenseTotal').textContent = fc(mExpenses.reduce((s,e) => s+e.amount, 0));
+
+  const c = document.getElementById('expenseEntriesContainer');
+  c.innerHTML = '';
+  if (dayExpenses.length === 0) {
+    c.innerHTML = '<p class="text-[11px] text-slate-400 py-2 text-center">No expenses for this day.</p>';
+    return;
+  }
+  for (const e of dayExpenses) {
+    const item = document.createElement('div');
+    item.className = 'bg-rose-950/30 border border-rose-900/50 rounded-2xl px-3 py-2.5 flex items-center justify-between gap-2';
+    const timeStr = new Date(e.createdAt).toLocaleTimeString('en-IN', { hour:'2-digit', minute:'2-digit' });
+    item.innerHTML = `
+      <div class="flex-1">
+        <div class="flex items-center gap-1.5">
+          <span class="text-[11px] font-semibold text-rose-100">${e.category}</span>
+          <span class="text-[10px] text-slate-400">• ${timeStr}</span>
+        </div>
+        <p class="text-xs text-rose-300 font-semibold">${fc(e.amount)}</p>
+        ${e.note ? `<p class="text-[11px] text-slate-300">${e.note}</p>` : ''}
+      </div>
+      <button data-eid="${e.id}" class="deleteExpenseBtn px-2 py-0.5 rounded-full bg-rose-500/10 border border-rose-500/60 text-rose-200 text-[11px]">Delete</button>`;
+    c.appendChild(item);
+  }
+  c.querySelectorAll('.deleteExpenseBtn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.expenses = state.expenses.filter(e => e.id !== btn.getAttribute('data-eid'));
+      saveState();
+      recalcAndRender();
+    });
+  });
+}
+
+// ===================== MONTHLY VIEW =====================
+function renderMonthly() {
+  const mp = document.getElementById('monthPicker').value || currentMonth();
+  const [year, month] = mp.split('-');
+  const prefix = `${year}-${month}`;
+  const daysInMonth = new Date(parseInt(year), parseInt(month), 0).getDate();
+
+  const mEntries = state.entries.filter(e => e.date.startsWith(prefix));
+  const mExpenses = state.expenses.filter(e => e.date.startsWith(prefix));
+  const mInc = mEntries.reduce((s,e) => s + e.amount, 0);
+  const mExp = mExpenses.reduce((s,e) => s + e.amount, 0);
+
+  document.getElementById('mIncome').textContent = fc(mInc);
+  document.getElementById('mExpenses').textContent = fc(mExp);
+  document.getElementById('mProfit').textContent = fc(mInc - mExp);
+
+  const activeDays = new Set([...mEntries.map(e=>e.date), ...mExpenses.map(e=>e.date)]).size;
+  document.getElementById('mDays').textContent = activeDays;
+
+  // Day table
+  const tbody = document.getElementById('monthTableBody');
+  tbody.innerHTML = '';
+  let hasAny = false;
+
+  for (let d = 1; d <= daysInMonth; d++) {
+    const iso = `${prefix}-${String(d).padStart(2,'0')}`;
+    const dayInc = state.entries.filter(e=>e.date===iso).reduce((s,e)=>s+e.amount,0);
+    const dayExp = state.expenses.filter(e=>e.date===iso).reduce((s,e)=>s+e.amount,0);
+    if (dayInc === 0 && dayExp === 0) continue;
+    hasAny = true;
+
+    const byService = {};
+    state.entries.filter(e=>e.date===iso).forEach(e => { byService[e.service]=(byService[e.service]||0)+e.amount; });
+    const topSvc = Object.entries(byService).sort((a,b)=>b[1]-a[1])[0];
+
+    const tr = document.createElement('tr');
+    tr.className = 'hover:bg-slate-800/20 transition-colors';
+    const profit = dayInc - dayExp;
+    tr.innerHTML = `
+      <td class="px-3 py-2 text-slate-200">${fDateShort(iso)}</td>
+      <td class="px-3 py-2 text-right text-emerald-300 font-semibold">${dayInc > 0 ? fc(dayInc) : '-'}</td>
+      <td class="px-3 py-2 text-right text-rose-300">${dayExp > 0 ? fc(dayExp) : '-'}</td>
+      <td class="px-3 py-2 text-right font-semibold ${profit >= 0 ? 'text-yellow-300' : 'text-rose-400'}">${fc(profit)}</td>
+      <td class="px-3 py-2 text-slate-300 truncate max-w-[100px]">${topSvc ? topSvc[0] : '-'}</td>`;
+    tbody.appendChild(tr);
+  }
+
+  if (!hasAny) {
+    tbody.innerHTML = `<tr><td colspan="5" class="px-3 py-4 text-center text-slate-400 text-[11px]">No data for this month.</td></tr>`;
+  }
+
+  // Service breakdown
+  const svcBreak = {};
+  mEntries.forEach(e => { svcBreak[e.service]=(svcBreak[e.service]||0)+e.amount; });
+  const svcSorted = Object.entries(svcBreak).sort((a,b)=>b[1]-a[1]);
+  const mSvcDiv = document.getElementById('monthServiceBreakdown');
+  mSvcDiv.innerHTML = '';
+  if (svcSorted.length === 0) {
+    mSvcDiv.innerHTML = '<p class="text-[11px] text-slate-400">No income data.</p>';
+  } else {
+    const maxSvc = svcSorted[0][1];
+    for (const [svc, amt] of svcSorted) {
+      const pct = mInc ? Math.round((amt/mInc)*100) : 0;
+      const barW = Math.max(4, Math.round((amt/maxSvc)*100));
+      const div = document.createElement('div');
+      div.className = 'space-y-0.5';
+      div.innerHTML = `
+        <div class="flex items-center justify-between">
+          <span class="text-slate-200 truncate max-w-[160px]">${svc}</span>
+          <span class="text-yellow-200 font-semibold">${fc(amt)} <span class="text-slate-400 font-normal">(${pct}%)</span></span>
+        </div>
+        <div class="w-full bg-slate-800/60 rounded-full h-1.5">
+          <div class="h-1.5 rounded-full bg-yellow-400/70" style="width:${barW}%"></div>
+        </div>`;
+      mSvcDiv.appendChild(div);
+    }
+  }
+}
+
+// ===================== ALL TIME STATS =====================
+function renderAllTimeStats() {
+  const allInc = state.entries.reduce((s,e)=>s+e.amount,0);
+  const allExp = state.expenses.reduce((s,e)=>s+e.amount,0);
+  document.getElementById('allTimeIncome').textContent = fc(allInc);
+  document.getElementById('allTimeExpenses').textContent = fc(allExp);
+  document.getElementById('allTimeProfit').textContent = fc(allInc - allExp);
+  document.getElementById('allTimeEntries').textContent = state.entries.length;
+
+  const byDay = {};
+  state.entries.forEach(e => { byDay[e.date]=(byDay[e.date]||0)+e.amount; });
+  let bestDate=null, bestAmt=0;
+  for (const [d,s] of Object.entries(byDay)) { if(s>bestAmt){bestAmt=s;bestDate=d;} }
+  document.getElementById('allTimeBestDay').textContent = bestDate ? `${fDate(bestDate)} • ${fc(bestAmt)}` : '-';
+
+  const bySvc = {};
+  state.entries.forEach(e => { bySvc[e.service]=(bySvc[e.service]||0)+e.amount; });
+  const topSvc = Object.entries(bySvc).sort((a,b)=>b[1]-a[1])[0];
+  document.getElementById('allTimeTopService').textContent = topSvc ? `${topSvc[0]} • ${fc(topSvc[1])}` : '-';
+}
+
+// ===================== ENTRY CRUD =====================
+function addEntryFromForm() {
+  const base = document.getElementById('serviceSelect').value.trim();
+  const custom = document.getElementById('customServiceInput').value.trim();
+  const service = custom || base;
+  const amount = Number(document.getElementById('amountInput').value);
+  const note = document.getElementById('noteInput').value.trim();
+  const formError = document.getElementById('formError');
+
+  if (!service || !amount || amount <= 0) { formError.classList.remove('hidden'); return; }
+  formError.classList.add('hidden');
+
+  state.entries.push({
+    id: Date.now() + '-' + Math.random().toString(36).slice(2,6),
+    date: selectedDate, service, amount: Math.round(amount), note, createdAt: Date.now()
+  });
+  saveState();
+  document.getElementById('amountInput').value = '';
+  document.getElementById('noteInput').value = '';
+  recalcAndRender();
+}
+
+function handleDeleteEntry(id) {
+  if (!confirm('Delete this entry?')) return;
+  state.entries = state.entries.filter(e => e.id !== id);
+  saveState(); recalcAndRender();
+}
+
+function handleEditEntry(id) {
+  const entry = state.entries.find(e => e.id === id);
+  if (!entry) return;
+  const newAmt = prompt('Edit amount', String(entry.amount));
+  if (newAmt === null) return;
+  const na = Number(newAmt);
+  if (!na || na <= 0) { alert('Invalid amount.'); return; }
+  const newNote = prompt('Edit note (optional)', entry.note || '');
+  entry.amount = Math.round(na);
+  entry.note = (newNote ?? '').trim();
+  saveState(); recalcAndRender();
+}
+
+function addExpenseFromForm() {
+  const base = document.getElementById('expenseCategorySelect').value;
+  const custom = document.getElementById('expenseCustomCategory').value.trim();
+  const category = custom || base;
+  const amount = Number(document.getElementById('expenseAmountInput').value);
+  const note = document.getElementById('expenseNoteInput').value.trim();
+  if (!amount || amount <= 0) { alert('Enter a valid amount.'); return; }
+  state.expenses.push({
+    id: Date.now() + '-' + Math.random().toString(36).slice(2,6),
+    date: selectedDate, category, amount: Math.round(amount), note, createdAt: Date.now()
+  });
+  saveState();
+  document.getElementById('expenseAmountInput').value = '';
+  document.getElementById('expenseNoteInput').value = '';
+  recalcAndRender();
+}
+
+function repeatLast() {
+  if (!state.entries.length) return;
+  const last = [...state.entries].sort((a,b)=>b.createdAt-a.createdAt)[0];
+  document.getElementById('serviceSelect').value = last.service;
+  document.getElementById('customServiceInput').value = '';
+  document.getElementById('amountInput').value = last.amount;
+  document.getElementById('noteInput').value = last.note || '';
+}
+
+function clearDay() {
+  const dayEntries = getEntries(selectedDate);
+  if (!dayEntries.length) return;
+  if (!confirm(`Clear all ${dayEntries.length} income entries for ${fDate(selectedDate)}?`)) return;
+  const ids = new Set(dayEntries.map(e=>e.id));
+  state.entries = state.entries.filter(e=>!ids.has(e.id));
+  saveState(); recalcAndRender();
+}
+
+// ===================== PDF EXPORTS =====================
+function getShopInfo() {
+  return {
+    name: state.settings.shopName || 'CopyQ Xerox',
+    address: state.settings.address || 'Kanathur, Chennai - 603112',
+    phone: state.settings.phone || '+91 78455 44001'
+  };
+}
+
+function exportDailyPdf() {
+  const jsPDF = window.jspdf?.jsPDF;
+  if (!jsPDF) { alert('PDF library not loaded. Check internet and retry.'); return; }
+
+  const dayEntries = getEntries(selectedDate).sort((a,b)=>a.createdAt-b.createdAt);
+  const dayExpenses = getExpenses(selectedDate).sort((a,b)=>a.createdAt-b.createdAt);
+  if (!dayEntries.length && !dayExpenses.length) { alert('No data for this day to export.'); return; }
+
+  const doc = new jsPDF('p', 'mm', 'a4');
+  const shop = getShopInfo();
+  const pw = doc.internal.pageSize.getWidth();
+  let y = 14;
+
+  doc.setFillColor(250, 204, 21);
+  doc.rect(0, 0, pw, 22, 'F');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(15);
+  doc.setTextColor(0, 0, 0);
+  doc.text(`${shop.name} — Daily Report`, pw/2, 10, { align: 'center' });
+  doc.setFontSize(9);
+  doc.setFont('helvetica', 'normal');
+  doc.text(`${shop.address}  |  ${shop.phone}`, pw/2, 17, { align: 'center' });
+
+  y = 30;
+  doc.setTextColor(30, 30, 30);
+  doc.setFontSize(11);
+  doc.setFont('helvetica', 'bold');
+  doc.text(`Date: ${fDate(selectedDate)}`, 14, y);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9);
+  const gen = new Date();
+  doc.text(`Generated: ${gen.toLocaleDateString('en-IN')} ${gen.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})}`, 14, y+6);
+
+  y += 14;
+  const total = dayEntries.reduce((s,e)=>s+e.amount,0);
+  const expTotal = dayExpenses.reduce((s,e)=>s+e.amount,0);
+
+  if (dayEntries.length) {
+    const rows = dayEntries.map((e,i) => {
+      const t = new Date(e.createdAt).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
+      return [i+1, e.service, e.note||'', t, fc(e.amount)];
+    });
+    doc.autoTable({
+      startY: y,
+      head: [['#', 'Service', 'Note', 'Time', 'Amount']],
+      body: rows,
+      styles: { fontSize: 9, textColor: [30,30,30] },
+      headStyles: { fillColor: [250,204,21], textColor: [0,0,0], fontStyle: 'bold' },
+      columnStyles: { 0:{cellWidth:10}, 1:{cellWidth:55}, 2:{cellWidth:65}, 3:{cellWidth:22}, 4:{halign:'right'} },
+      alternateRowStyles: { fillColor: [248,250,252] },
+    });
+    y = doc.lastAutoTable.finalY + 4;
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(30,30,30);
+    doc.text(`Total Income: ${fc(total)}`, pw - 14, y, { align: 'right' });
+    y += 8;
+  }
+
+  if (dayExpenses.length) {
+    doc.setFontSize(11);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(200, 30, 30);
+    doc.text('Expenses', 14, y);
+    y += 4;
+    const expRows = dayExpenses.map((e,i) => {
+      const t = new Date(e.createdAt).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
+      return [i+1, e.category, e.note||'', t, fc(e.amount)];
+    });
+    doc.autoTable({
+      startY: y,
+      head: [['#', 'Category', 'Note', 'Time', 'Amount']],
+      body: expRows,
+      styles: { fontSize: 9, textColor: [30,30,30] },
+      headStyles: { fillColor: [239,68,68], textColor: [255,255,255], fontStyle: 'bold' },
+      columnStyles: { 0:{cellWidth:10}, 1:{cellWidth:55}, 2:{cellWidth:65}, 3:{cellWidth:22}, 4:{halign:'right'} },
+      alternateRowStyles: { fillColor: [255,248,248] },
+    });
+    y = doc.lastAutoTable.finalY + 4;
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(200,30,30);
+    doc.text(`Total Expenses: ${fc(expTotal)}`, pw-14, y, { align: 'right' });
+    y += 8;
+  }
+
+  doc.setFontSize(11);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(20, 100, 20);
+  doc.text(`Net Profit: ${fc(total - expTotal)}`, pw-14, y, { align: 'right' });
+
+  doc.setFontSize(8);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(150,150,150);
+  doc.text('Generated by CopyQ CashBook — device-local data', 14, doc.internal.pageSize.getHeight() - 8);
+
+  doc.save(`CopyQ_Daily_${selectedDate}.pdf`);
+}
+
+function exportMonthlyPdf(monthStr) {
+  const jsPDF = window.jspdf?.jsPDF;
+  if (!jsPDF) { alert('PDF library not loaded. Check internet and retry.'); return; }
+
+  const [year, month] = monthStr.split('-');
+  const prefix = `${year}-${month}`;
+  const mEntries = state.entries.filter(e=>e.date.startsWith(prefix));
+  const mExpenses = state.expenses.filter(e=>e.date.startsWith(prefix));
+
+  if (!mEntries.length && !mExpenses.length) { alert('No data for this month.'); return; }
+
+  const doc = new jsPDF('p', 'mm', 'a4');
+  const shop = getShopInfo();
+  const pw = doc.internal.pageSize.getWidth();
+
+  // Header
+  doc.setFillColor(250, 204, 21);
+  doc.rect(0, 0, pw, 22, 'F');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(15);
+  doc.setTextColor(0,0,0);
+  const months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  doc.text(`${shop.name} — ${months[parseInt(month)-1]} ${year} Report`, pw/2, 10, { align: 'center' });
+  doc.setFontSize(9);
+  doc.setFont('helvetica', 'normal');
+  doc.text(`${shop.address}  |  ${shop.phone}`, pw/2, 17, { align: 'center' });
+
+  let y = 30;
+  doc.setTextColor(30,30,30);
+
+  // Summary box
+  const mInc = mEntries.reduce((s,e)=>s+e.amount,0);
+  const mExp = mExpenses.reduce((s,e)=>s+e.amount,0);
+  const mProfit = mInc - mExp;
+
+  doc.setFillColor(245,248,245);
+  doc.roundedRect(14, y, pw-28, 22, 3, 3, 'F');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9);
+  doc.setTextColor(30,30,30);
+  doc.text('Total Income', 20, y+7);
+  doc.text('Total Expenses', 80, y+7);
+  doc.text('Net Profit', 145, y+7);
+  doc.setFontSize(11);
+  doc.setTextColor(20, 120, 20);
+  doc.text(fc(mInc), 20, y+16);
+  doc.setTextColor(180, 20, 20);
+  doc.text(fc(mExp), 80, y+16);
+  doc.setTextColor(mProfit>=0 ? 20:180, mProfit>=0?120:20, 20);
+  doc.text(fc(mProfit), 145, y+16);
+  y += 28;
+
+  // Day-by-day table
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11);
+  doc.setTextColor(30,30,30);
+  doc.text('Day-by-Day Breakdown', 14, y);
+  y += 5;
+
+  const daysInMonth = new Date(parseInt(year), parseInt(month), 0).getDate();
+  const tableRows = [];
+  let grandInc = 0, grandExp = 0;
+
+  for (let d = 1; d <= daysInMonth; d++) {
+    const iso = `${prefix}-${String(d).padStart(2,'0')}`;
+    const dayInc = state.entries.filter(e=>e.date===iso).reduce((s,e)=>s+e.amount, 0);
+    const dayExp = state.expenses.filter(e=>e.date===iso).reduce((s,e)=>s+e.amount, 0);
+    if (!dayInc && !dayExp) continue;
+    const byService = {};
+    state.entries.filter(e=>e.date===iso).forEach(e => { byService[e.service]=(byService[e.service]||0)+e.amount; });
+    const topSvc = Object.entries(byService).sort((a,b)=>b[1]-a[1])[0];
+    grandInc += dayInc; grandExp += dayExp;
+    tableRows.push([fDate(iso), dayInc>0?fc(dayInc):'-', dayExp>0?fc(dayExp):'-', fc(dayInc-dayExp), topSvc?topSvc[0]:'-']);
+  }
+  tableRows.push([{content:'TOTAL', styles:{fontStyle:'bold'}}, {content:fc(grandInc),styles:{fontStyle:'bold',textColor:[20,120,20]}}, {content:fc(grandExp),styles:{fontStyle:'bold',textColor:[180,20,20]}}, {content:fc(grandInc-grandExp),styles:{fontStyle:'bold',textColor:grandInc-grandExp>=0?[20,120,20]:[180,20,20]}}, '']);
+
+  doc.autoTable({
+    startY: y,
+    head: [['Date','Income','Expenses','Profit','Top Service']],
+    body: tableRows,
+    styles: { fontSize: 9, textColor: [30,30,30] },
+    headStyles: { fillColor: [250,204,21], textColor: [0,0,0], fontStyle:'bold' },
+    columnStyles: { 1:{halign:'right'}, 2:{halign:'right'}, 3:{halign:'right'} },
+    alternateRowStyles: { fillColor: [248,250,252] },
+  });
+
+  y = doc.lastAutoTable.finalY + 10;
+
+  // Service breakdown
+  if (doc.internal.pageSize.getHeight() - y < 50) { doc.addPage(); y = 14; }
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11);
+  doc.setTextColor(30,30,30);
+  doc.text('Service-wise Income (Month)', 14, y);
+  y += 5;
+
+  const svcTotals = {};
+  mEntries.forEach(e => { svcTotals[e.service]=(svcTotals[e.service]||0)+e.amount; });
+  const svcRows = Object.entries(svcTotals).sort((a,b)=>b[1]-a[1]).map(([svc,amt]) => [svc, fc(amt), mInc?`${Math.round((amt/mInc)*100)}%`:'-']);
+
+  doc.autoTable({
+    startY: y,
+    head: [['Service', 'Amount', '% of Income']],
+    body: svcRows,
+    styles: { fontSize: 9, textColor: [30,30,30] },
+    headStyles: { fillColor: [250,204,21], textColor: [0,0,0], fontStyle:'bold' },
+    columnStyles: { 1:{halign:'right'}, 2:{halign:'right'} },
+  });
+
+  // Expense breakdown
+  if (mExpenses.length > 0) {
+    y = doc.lastAutoTable.finalY + 10;
+    if (doc.internal.pageSize.getHeight() - y < 50) { doc.addPage(); y = 14; }
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.setTextColor(30,30,30);
+    doc.text('Expense Breakdown (Month)', 14, y);
+    y += 5;
+
+    const expCatTotals = {};
+    mExpenses.forEach(e => { expCatTotals[e.category]=(expCatTotals[e.category]||0)+e.amount; });
+    const expRows = Object.entries(expCatTotals).sort((a,b)=>b[1]-a[1]).map(([cat,amt]) => [cat, fc(amt), mExp?`${Math.round((amt/mExp)*100)}%`:'-']);
+
+    doc.autoTable({
+      startY: y,
+      head: [['Category', 'Amount', '% of Expenses']],
+      body: expRows,
+      styles: { fontSize: 9, textColor: [30,30,30] },
+      headStyles: { fillColor: [239,68,68], textColor: [255,255,255], fontStyle:'bold' },
+      columnStyles: { 1:{halign:'right'}, 2:{halign:'right'} },
+    });
+  }
+
+  doc.setFontSize(8);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(150,150,150);
+  const ph = doc.internal.pageSize.getHeight();
+  doc.text(`Generated by CopyQ CashBook on ${new Date().toLocaleDateString('en-IN')} — device-local data`, 14, ph-8);
+
+  doc.save(`CopyQ_Monthly_Report_${prefix}.pdf`);
+}
+
+// ===================== TEXT REPORT =====================
+function downloadTextReport() {
+  const dayEntries = getEntries(selectedDate).sort((a,b)=>a.createdAt-b.createdAt);
+  const dayExpenses = getExpenses(selectedDate).sort((a,b)=>a.createdAt-b.createdAt);
+  if (!dayEntries.length && !dayExpenses.length) { alert('No data for this day.'); return; }
+
+  const shop = getShopInfo();
+  const total = dayEntries.reduce((s,e)=>s+e.amount,0);
+  const expTotal = dayExpenses.reduce((s,e)=>s+e.amount,0);
+
+  let text = `${shop.name} - DAILY INCOME REPORT\n`;
+  text += `${shop.address} | ${shop.phone}\n`;
+  text += `Date: ${fDate(selectedDate)}\n`;
+  text += '=========================================\n\n';
+  text += 'INCOME\n';
+  text += '-----------------------------------------\n';
+  dayEntries.forEach((e,i) => {
+    const t = new Date(e.createdAt).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
+    text += `${i+1}. ${e.service} — ${fc(e.amount)} (${t})\n`;
+    if (e.note) text += `   Note: ${e.note}\n`;
+  });
+  text += `\nTotal Income: ${fc(total)}\n`;
+
+  if (dayExpenses.length) {
+    text += '\nEXPENSES\n';
+    text += '-----------------------------------------\n';
+    dayExpenses.forEach((e,i) => {
+      const t = new Date(e.createdAt).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
+      text += `${i+1}. ${e.category} — ${fc(e.amount)} (${t})\n`;
+      if (e.note) text += `   Note: ${e.note}\n`;
+    });
+    text += `\nTotal Expenses: ${fc(expTotal)}\n`;
+  }
+
+  text += `\nNet Profit: ${fc(total - expTotal)}\n`;
+  text += '\n=========================================\n';
+
+  try {
+    const blob = new Blob([text], {type:'text/plain'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `CopyQ_Daily_${selectedDate}.txt`;
+    document.body.appendChild(a); a.click();
+    document.body.removeChild(a); URL.revokeObjectURL(url);
+  } catch(err) {
+    const win = window.open('','_blank');
+    win.document.write(`<pre>${text}</pre>`);
+    win.document.close();
+  }
+}
+
+function openPrintFriendly() {
+  const dayEntries = getEntries(selectedDate).sort((a,b)=>a.createdAt-b.createdAt);
+  const dayExpenses = getExpenses(selectedDate).sort((a,b)=>a.createdAt-b.createdAt);
+  if (!dayEntries.length && !dayExpenses.length) { alert('No data for this day.'); return; }
+
+  const shop = getShopInfo();
+  const total = dayEntries.reduce((s,e)=>s+e.amount,0);
+  const expTotal = dayExpenses.reduce((s,e)=>s+e.amount,0);
+  const win = window.open('','_blank');
+  win.document.write(`<html><head><title>CopyQ Report</title>
+    <style>body{font-family:Arial,sans-serif;padding:20px;color:#111;}h2{margin:0;}p{margin:4px 0;}
+    table{border-collapse:collapse;width:100%;margin:12px 0;}th,td{border:1px solid #ccc;padding:6px 8px;font-size:12px;}
+    th{background:#facc15;}.total{font-weight:bold;background:#f0fdf4;}.exp-head{background:#fca5a5;}
+    .footer{margin-top:20px;font-size:11px;color:#888;}</style></head><body>
+    <h2>${shop.name}</h2><p>${shop.address} | ${shop.phone}</p>
+    <p><strong>Date:</strong> ${fDate(selectedDate)}</p>
+    <table><tr><th>#</th><th>Service</th><th>Note</th><th>Time</th><th>Amount</th></tr>
+    ${dayEntries.map((e,i)=>`<tr><td>${i+1}</td><td>${e.service}</td><td>${e.note||''}</td>
+      <td>${new Date(e.createdAt).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})}</td>
+      <td style="text-align:right">${fc(e.amount)}</td></tr>`).join('')}
+    <tr class="total"><td colspan="4" style="text-align:right">Total Income</td><td style="text-align:right">${fc(total)}</td></tr></table>
+    ${dayExpenses.length ? `<table><tr><th class="exp-head">#</th><th class="exp-head">Category</th><th class="exp-head">Note</th><th class="exp-head">Time</th><th class="exp-head">Amount</th></tr>
+    ${dayExpenses.map((e,i)=>`<tr><td>${i+1}</td><td>${e.category}</td><td>${e.note||''}</td>
+      <td>${new Date(e.createdAt).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})}</td>
+      <td style="text-align:right">${fc(e.amount)}</td></tr>`).join('')}
+    <tr class="total"><td colspan="4" style="text-align:right">Total Expenses</td><td style="text-align:right">${fc(expTotal)}</td></tr></table>` : ''}
+    <p style="font-weight:bold;font-size:14px;">Net Profit: ${fc(total - expTotal)}</p>
+    <p class="footer">Generated by CopyQ CashBook — ${new Date().toLocaleDateString('en-IN')}</p>
+    </body></html>`);
+  win.document.close(); win.print();
+}
+
+// ===================== BACKUP / RESTORE =====================
+function backupData() {
+  const json = JSON.stringify(state, null, 2);
+  const blob = new Blob([json], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `CopyQ_Backup_${todayISO()}.json`;
+  document.body.appendChild(a); a.click();
+  document.body.removeChild(a); URL.revokeObjectURL(url);
+}
+
+document.getElementById('restoreFileInput').addEventListener('change', function() {
+  const file = this.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    const parsed = safeParse(ev.target.result);
+    if (!parsed || !Array.isArray(parsed.entries)) {
+      alert('Invalid backup file.'); return;
+    }
+    if (!confirm(`Restore backup? This will REPLACE all current data. (${parsed.entries.length} income entries, ${(parsed.expenses||[]).length} expense entries)`)) return;
+    state = parsed;
+    if (!state.expenses) state.expenses = [];
+    if (!state.settings) state.settings = {};
+    saveState();
+    recalcAndRender();
+    renderAllTimeStats();
+    alert('Backup restored successfully!');
+  };
+  reader.readAsText(file);
+  this.value = '';
+});
+
+// ===================== SETTINGS =====================
+document.getElementById('settingsBtn').addEventListener('click', () => {
+  document.getElementById('settingShopName').value = state.settings.shopName || '';
+  document.getElementById('settingAddress').value = state.settings.address || '';
+  document.getElementById('settingPhone').value = state.settings.phone || '';
+  document.getElementById('settingTarget').value = state.settings.dailyTarget || '';
+  document.getElementById('settingsModal').classList.remove('hidden');
+});
+
+document.getElementById('closeSettingsBtn').addEventListener('click', () => {
+  document.getElementById('settingsModal').classList.add('hidden');
+});
+
+document.getElementById('saveSettingsBtn').addEventListener('click', () => {
+  state.settings.shopName = document.getElementById('settingShopName').value.trim() || 'CopyQ Xerox';
+  state.settings.address = document.getElementById('settingAddress').value.trim() || 'Kanathur, Chennai - 603112';
+  state.settings.phone = document.getElementById('settingPhone').value.trim() || '+91 78455 44001';
+  state.settings.dailyTarget = parseInt(document.getElementById('settingTarget').value) || 0;
+  saveState();
+  document.getElementById('settingsModal').classList.add('hidden');
+  recalcAndRender();
+});
+
+// Close modal on overlay click
+document.getElementById('settingsModal').addEventListener('click', function(e) {
+  if (e.target === this) this.classList.add('hidden');
+});
+
+// ===================== INIT =====================
+function init() {
+  dateInput.value = selectedDate;
+  document.getElementById('monthPicker').value = currentMonth();
+  document.getElementById('reportMonthPicker').value = currentMonth();
+
+  dateInput.addEventListener('change', () => {
+    selectedDate = dateInput.value || todayISO();
+    recalcAndRender();
+  });
+  todayBtn.addEventListener('click', () => {
+    selectedDate = todayISO();
+    dateInput.value = selectedDate;
+    recalcAndRender();
+  });
+
+  document.getElementById('addEntryBtn').addEventListener('click', addEntryFromForm);
+  document.getElementById('amountInput').addEventListener('keydown', e => { if(e.key==='Enter'){e.preventDefault();addEntryFromForm();} });
+  document.getElementById('repeatLastBtn').addEventListener('click', repeatLast);
+  document.getElementById('repeatLastBtnMobile').addEventListener('click', repeatLast);
+  document.getElementById('clearDayBtn').addEventListener('click', clearDay);
+  document.getElementById('searchServiceInput').addEventListener('input', recalcAndRender);
+
+  document.getElementById('addExpenseBtn').addEventListener('click', addExpenseFromForm);
+  document.getElementById('expenseAmountInput').addEventListener('keydown', e => { if(e.key==='Enter'){e.preventDefault();addExpenseFromForm();} });
+  document.getElementById('clearDayExpenseBtn').addEventListener('click', () => {
+    const dayExp = getExpenses(selectedDate);
+    if (!dayExp.length) return;
+    if (!confirm(`Clear all ${dayExp.length} expenses for ${fDate(selectedDate)}?`)) return;
+    const ids = new Set(dayExp.map(e=>e.id));
+    state.expenses = state.expenses.filter(e=>!ids.has(e.id));
+    saveState(); recalcAndRender();
+  });
+
+  document.getElementById('monthPicker').addEventListener('change', renderMonthly);
+  document.getElementById('exportMonthPdfBtn').addEventListener('click', () => {
+    exportMonthlyPdf(document.getElementById('monthPicker').value || currentMonth());
+  });
+  document.getElementById('exportMonthPdfBtn2').addEventListener('click', () => {
+    exportMonthlyPdf(document.getElementById('reportMonthPicker').value || currentMonth());
+  });
+  document.getElementById('reportMonthPicker').addEventListener('change', () => {});
+
+  document.getElementById('exportPdfBtn').addEventListener('click', exportDailyPdf);
+  document.getElementById('downloadTextBtn').addEventListener('click', downloadTextReport);
+  document.getElementById('printSummaryBtn').addEventListener('click', openPrintFriendly);
+  document.getElementById('backupDataBtn').addEventListener('click', backupData);
+
+  recalcAndRender();
+  try { if(window.lucide && typeof lucide.createIcons==='function') lucide.createIcons(); } catch {}
+}
+
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
